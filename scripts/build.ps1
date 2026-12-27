@@ -7,13 +7,13 @@ if (!(Test-Path $csc)) { throw 'Windows .NET Framework compiler unavailable. Use
 $files = @(Get-ChildItem "$base\src" -Filter *.cs -Recurse -File |
     Where-Object FullName -NotMatch '\\(bin|obj)\\' | ForEach-Object FullName)
 New-Item -Path $Out -ItemType Directory -Force | Out-Null
-& $csc /nologo /optimize+ /platform:x64 "/out:$Out\CryoCore.exe" $files
+& $csc /nologo /r:System.Management.dll /optimize+ /platform:x64 "/out:$Out\CryoCore.exe" $files
 if ($LASTEXITCODE) { throw 'CLI compilation failed' }
-& $csc /nologo /optimize+ /platform:x64 /target:winexe "/out:$Out\CryoOmni.exe" $files
+& $csc /nologo /r:System.Management.dll /optimize+ /platform:x64 /target:winexe "/out:$Out\CryoOmni.exe" $files
 if ($LASTEXITCODE) { throw 'Daemon compilation failed' }
 if ($Test) {
     $cases = @(Get-ChildItem "$base\tests\CryoCore.Tests" -Filter *.cs -File | ForEach-Object FullName)
-    & $csc /nologo /platform:x64 /main:Tests "/out:$Out\CryoTests.exe" $files $cases
+    & $csc /nologo /r:System.Management.dll /platform:x64 /main:Tests "/out:$Out\CryoTests.exe" $files $cases
     if ($LASTEXITCODE) { throw 'Test compilation failed' }
     & "$Out\CryoTests.exe"
     if ($LASTEXITCODE) { throw 'Tests failed' }

@@ -23,9 +23,25 @@ namespace CryoCore
         static extern int ChangeDisplaySettingsExW(IntPtr name, ref Display mode, IntPtr hwnd, uint flags, IntPtr param);
         readonly string light, refresh;
         bool checkedHz, checkedLight;
+        uint retryAt;
+        bool slow;
+        DateTime restoreAfter;
+        readonly Func<int> read;
+        readonly Func<int, bool> write;
+        readonly Func<bool> awake;
+        readonly bool manageHz;
 
-        public PeripheralPower(string dir)
+        public PeripheralPower(string dir) : this(dir, Brightness, Change,
+            delegate { return SiliconHal.OnAC() || SiliconHal.Idle() < 40000; })
         {
+            manageHz = true;
+        }
+
+        internal PeripheralPower(string dir, Func<int> sensor, Func<int, bool> setter, Func<bool> interrupted)
+        {
+            read = sensor;
+            write = setter;
+            awake = interrupted;
             light = Path.Combine(dir, "brightness.state");
             refresh = Path.Combine(dir, "refresh.state");
         }
@@ -36,17 +52,45 @@ namespace CryoCore
         }
         public static bool CanLower(uint current, bool supported) { return current > 60 && supported; }
 
-        static int Brightness()
+#if NET8_0_OR_GREATER
+        internal static int Brightness()
         {
             int b;
             return int.TryParse(Cim.Read(@"(Get-CimInstance -Namespace root\wmi -ClassName WmiMonitorBrightness -Filter 'Active=True' | Select-Object -First 1).CurrentBrightness"), out b) ? b : -1;
         }
-        static bool Change(int b)
+        internal static bool Change(int b)
         {
             if (b < 0 || b > 100) return false;
             return Cim.Read(@"$m=Get-CimInstance -Namespace root\wmi -ClassName WmiMonitorBrightnessMethods -Filter 'Active=True' | Select-Object -First 1;
                 (Invoke-CimMethod -InputObject $m -MethodName WmiSetBrightness -Arguments @{Timeout=[uint32]0;Brightness=[byte]" + b + "}).ReturnValue") == "0";
         }
+#else
+        // Framework has a built-in WMI client, avoiding a PowerShell launch with the CPU in Deep.
+        static int Panel(int target)
+        {
+            string query = target < 0 ? "SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active=TRUE"
+                                     : "SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE";
+            try
+            {
+                using (var search = new System.Management.ManagementObjectSearcher(@"root\WMI", query))
+                using (var devices = search.Get())
+                foreach (System.Management.ManagementObject device in devices)
+                using (device)
+                {
+                    if (target < 0) return Convert.ToInt32(device["CurrentBrightness"]);
+                    object result = device.InvokeMethod("WmiSetBrightness", new object[] { (uint)0, (byte)target });
+                    // Some WMI providers expose no return field. Keep the journal until readback.
+                    return result == null || Convert.ToInt32(result) == 0 ? target : -1;
+                }
+            }
+            catch (System.Management.ManagementException) { }
+            catch (UnauthorizedAccessException) { }
+            catch (COMException) { }
+            return -1;
+        }
+        internal static int Brightness() { return Panel(-1); }
+        internal static bool Change(int b) { return b >= 0 && b <= 100 && Panel(b) == b; }
+#endif
 
         void SetHz(bool restore)
         {
@@ -70,20 +114,36 @@ namespace CryoCore
 
         public void Update(bool ac, uint idle)
         {
-            if (!ac && !checkedHz) { checkedHz = true; SetHz(false); }
+            if (manageHz && !ac && !checkedHz) { checkedHz = true; SetHz(false); }
             if (ac && checkedHz) { checkedHz = false; if (File.Exists(refresh)) SetHz(true); }
             if (!ac && idle >= 40000)
             {
-                if (checkedLight) return;
+                if (checkedLight || slow || idle < retryAt) return;
+                var timer = System.Diagnostics.Stopwatch.StartNew();
+                int b = read();
+                if (timer.ElapsedMilliseconds >= 250)
+                {
+                    slow = true;
+                    Console.Error.WriteLine("Automatic dim skipped: slow panel provider");
+                    return;
+                }
+                if (b < 0) { retryAt = idle + 10000; return; }
+                if (awake()) return;
                 checkedLight = true;
-                int b = Brightness(), target = Dim(b, idle, false);
+                int target = Dim(b, idle, false);
                 if (b != target && !File.Exists(light))
                 {
                     Journal.Write(light, b.ToString());
-                    if (!Change(target)) Console.Error.WriteLine("Brightness unavailable");
+                    if (!write(target)) Console.Error.WriteLine("Brightness unavailable");
+                    if (timer.ElapsedMilliseconds >= 250) slow = true;
+                    if (awake()) RestoreLight();
                 }
             }
-            else if (checkedLight) RestoreLight();
+            else
+            {
+                retryAt = 0;
+                if (checkedLight && DateTime.UtcNow >= restoreAfter) RestoreLight();
+            }
         }
 
         void RestoreLight()
@@ -91,11 +151,17 @@ namespace CryoCore
             if (File.Exists(light))
             {
                 int b = int.Parse(File.ReadAllText(light));
-                int current = Brightness();
-                if (current < 0 || (current == Dim(b, 40000, false) && !Change(b))) return;
+                int current = read();
+                if (current < 0 || (current == Dim(b, 40000, false) && !write(b)))
+                {
+                    restoreAfter = DateTime.UtcNow.AddSeconds(3);
+                    checkedLight = true;
+                    return;
+                }
                 File.Delete(light);
             }
             checkedLight = false;
+            restoreAfter = DateTime.MinValue;
         }
         public void Dispose()
         {

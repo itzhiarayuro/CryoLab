@@ -18,6 +18,22 @@ El 27 de diciembre se verificó el binario Framework x64 en un HP EliteBook 840 
 
 No hay medición de potencia en descarga, temperatura de zona ACPI ni autonomía con Omni en esta muestra. El equipo no ofreció datos de carga OEM a la consulta. Los tiempos de respuesta a entrada, reanudación de aplicaciones y recuperación de brillo requieren instrumentación adicional. El proyecto no ha establecido una mejora porcentual frente al control.
 
+## Prueba física en batería
+
+El mismo equipo se desconectó del cargador el 27 de diciembre. La tarea se mantuvo en ejecución. El monitor vio los tres perfiles por actividad y la secuencia CryoDeep → Burst. Una señal de compilación de WSL coincidió con Flow → Burst → Flow. Tras reconectar, Windows volvió al GUID original del plan Equilibrado y retiró el duplicado.
+
+| Estado del gobernador | Lecturas | MHz de Win32_Processor | Intervalo observado de descarga del paquete |
+|---|---:|---:|---:|
+| Burst | 4 | 2607 | 9,577 a 14,173 W |
+| Flow | 2 | 1805 | 12,752 a 14,173 W |
+| CryoDeep | 2 | 1002 | 9,577 a 13,501 W |
+
+El muestreo se hizo con consultas CIM consecutivas a BatteryStatus, WmiMonitorBrightness y Win32_Processor. Son ocho lecturas irregulares con retardos y valores repetidos. La batería y el procesador se consultan por separado y pueden pertenecer a distintos instantes. Estos datos confirman la variación de frecuencia y la recuperación tras el reposo. La potencia se solapa entre modos. Faltan ciclos comparables de descarga, mediciones térmicas y una prueba de autonomía completa.
+
+## Comprobación del panel
+
+Un ensayo independiente sobre el panel activo leyó 100 %, redujo a 85 % y recuperó 100 %. La llamada de restauración WMI tardó 26,136 s. Incluso conservando la conexión, otra escritura al mismo nivel tardó 11,858 s. La versión revisada omite la atenuación si el proveedor tarda 250 ms o más en la lectura inicial. En el ensayo de la protección el panel permaneció al 100 % y se confirmó que el control se omitió. El ensayo de hardware en `tests/PanelProbe.cs` es manual y se excluye de CI. Guarda el brillo inicial para recuperarlo al salir. El código de salida 2 indica que la atenuación se omitió o no está disponible.
+
 ## Protocolo de comparación
 
 1. Registrar versión, plan y firmware, temperatura ambiental, nivel de batería, brillo, red, monitor y aplicaciones abiertas. Usar el mismo rango de carga y dejar estabilizar la máquina.

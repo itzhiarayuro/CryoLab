@@ -35,7 +35,11 @@ namespace CryoCore
             using (var p = Process.Start(options))
             {
                 p.BeginErrorReadLine();
-                if (!p.WaitForExit(7000)) { p.Kill(); return ""; }
+                if (!p.WaitForExit(7000))
+                {
+                    try { p.Kill(); } catch (InvalidOperationException) { }
+                    return "";
+                }
                 return p.ExitCode == 0 ? p.StandardOutput.ReadToEnd().Trim() : "";
             }
         }

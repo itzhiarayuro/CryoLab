@@ -55,7 +55,7 @@ El instalador preserva los ajustes que existían antes de Omni, incluidas las mo
 | `--bios-care` | Consulta de solo lectura para HP, Lenovo y Dell. Verifica el límite de carga en el equipo |
 | `--restore` | Detención cooperativa y recuperación de cambios registrados |
 
-La suspensión de aplicaciones (`--daemon --freeze`) y el límite del 2 % para procesos auxiliares (`--daemon --jail`) son experimentales y opcionales. La suspensión puede afectar llamadas, pestañas, descargas y conexiones. Guarda el trabajo antes de ensayarla. El diario local usa la hora de creación para distinguir procesos que reutilizan un PID.
+La atenuación automática de pantalla se omite cuando el proveedor de brillo responde con lentitud. La suspensión de aplicaciones (`--daemon --freeze`) y el límite del 2 % para procesos auxiliares (`--daemon --jail`) son experimentales y opcionales. La suspensión puede afectar llamadas, pestañas, descargas y conexiones. Guarda el trabajo antes de ensayarla. El diario local usa la hora de creación para distinguir procesos que reutilizan un PID.
 
 ## WSL2
 

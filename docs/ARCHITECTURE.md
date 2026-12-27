@@ -39,7 +39,7 @@ El reposo de la CPU depende de las interrupciones, el trabajo y los temporizador
 
 En batería se solicita [HIPM y DIPM](https://learn.microsoft.com/en-us/windows-hardware/customize/power-settings/disk-settings-link-power-management-mode---hipm-dipm) con el índice 2 y se configuran dos tiempos de inactividad NVMe de 100 y 1000 ms con tolerancias de 15 y 100 ms. [StorNVMe](https://learn.microsoft.com/en-us/windows-hardware/design/component-guidelines/power-management-for-storage-hardware-devices-nvme) selecciona el estado disponible según la latencia. La numeración PS3/PS4 depende del dispositivo. El programa evita activar APST a la fuerza en firmware.
 
-Se ensaya 60 Hz con la misma geometría y profundidad de color en la pantalla principal. El brillo del primer panel activo compatible baja un 15 % a los 40 s, con un mínimo del 10 % y sin subir un brillo ya menor. La interfaz WMI puede retrasar la respuesta. Se conserva una intervención manual sobre brillo o frecuencia siempre que se pueda detectar.
+Se ensaya 60 Hz con la misma geometría y profundidad de color en la pantalla principal. El brillo del primer panel activo compatible baja un 15 % a los 40 s, con un mínimo del 10 % y sin subir un brillo ya menor. Framework utiliza el cliente WMI de Windows directamente. Native AOT consulta CIM mediante PowerShell. Si la lectura tarda 250 ms o más, se omite la atenuación durante la sesión. Una escritura lenta inhibe nuevos cambios después de la recuperación. La latencia final depende del proveedor. Se conserva una intervención manual sobre brillo o frecuencia siempre que se pueda detectar.
 
 ## WSL y memoria
 

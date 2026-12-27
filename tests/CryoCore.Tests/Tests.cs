@@ -13,6 +13,7 @@ public static partial class Tests
 
     static void Main()
     {
+        PanelTests();
         CliTests();
         ProcessTests();
         WslTests();
