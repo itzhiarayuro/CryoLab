@@ -1,0 +1,13 @@
+[Unit]
+Description=CryoLab build notifications for Windows
+ConditionVirtualization=wsl
+
+[Service]
+Type=simple
+EnvironmentFile=%h/.config/cryolab/bridge.env
+ExecStart=/bin/bash /mnt/c/CryoLab/Omni/cryowsl-agent.sh
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=default.target

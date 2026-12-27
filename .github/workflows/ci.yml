@@ -1,0 +1,55 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  host:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet run --project tests/CryoCore.Tests -c Release
+      - name: Framework compiler and scheduled task dry run
+        shell: powershell
+        run: |
+          .\tests\install.ps1
+          .\scripts\build.ps1
+          .\artifacts\legacy\CryoCore.exe --status
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CryoLab-Framework-x64
+          path: artifacts/legacy/*.exe
+          if-no-files-found: error
+  wsl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash -n scripts/cryowsl-agent.sh && bash tests/wsl.sh
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        sdk: [8, 9]
+        rid: [win-x64, win-arm64]
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ matrix.sdk }}.0.x
+      - name: Publish Native AOT
+        run: |
+          dotnet publish src/CryoCore.csproj -c Release -r ${{ matrix.rid }} -p:Modern=${{ matrix.sdk }} -p:PublishAot=true -o native
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if ('${{ matrix.rid }}' -eq 'win-x64') { .\native\CryoCore.exe --status }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CryoLab-net${{ matrix.sdk }}-${{ matrix.rid }}
+          path: native/CryoCore.exe
+          if-no-files-found: error
